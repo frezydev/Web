@@ -1,0 +1,293 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import { storage } from "./storage";
+import { 
+  insertTaskSchema, 
+  insertPaymentSchema, 
+  insertChatMessageSchema,
+  updateUserSchema 
+} from "@shared/schema";
+import { z } from "zod";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  const httpServer = createServer(app);
+  
+  // WebSocket setup for real-time chat
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  const connectedClients = new Map<string, WebSocket>();
+
+  wss.on('connection', (ws: WebSocket, request) => {
+    const userId = request.url?.split('userId=')[1];
+    if (userId) {
+      connectedClients.set(userId, ws);
+    }
+
+    ws.on('message', async (data) => {
+      try {
+        const message = JSON.parse(data.toString());
+        if (message.type === 'chat_message' && message.content && message.userId) {
+          const chatMessage = await storage.createChatMessage({
+            userId: message.userId,
+            content: message.content
+          });
+
+          // Broadcast to all connected clients
+          const broadcastData = JSON.stringify({
+            type: 'new_message',
+            message: chatMessage
+          });
+
+          connectedClients.forEach((client) => {
+            if (client.readyState === WebSocket.OPEN) {
+              client.send(broadcastData);
+            }
+          });
+        }
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+
+    ws.on('close', () => {
+      if (userId) {
+        connectedClients.delete(userId);
+      }
+    });
+  });
+
+  // Auth routes (Discord OAuth2 simulation for now)
+  app.post('/api/auth/discord', async (req, res) => {
+    try {
+      const { code } = req.body;
+      
+      // TODO: Implement real Discord OAuth2
+      // For now, create a mock user
+      const mockDiscordUser = {
+        discordId: 'mock_discord_id',
+        username: 'demo_user',
+        discordTag: 'demo_user#1234',
+        avatar: 'https://cdn.discordapp.com/embed/avatars/0.png'
+      };
+
+      let user = await storage.getUserByDiscordId(mockDiscordUser.discordId);
+      if (!user) {
+        user = await storage.createUser(mockDiscordUser);
+      }
+
+      res.json({ user });
+    } catch (error) {
+      res.status(500).json({ message: 'Authentication failed' });
+    }
+  });
+
+  // User routes
+  app.get('/api/user/:id', async (req, res) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch user' });
+    }
+  });
+
+  app.put('/api/user/:id', async (req, res) => {
+    try {
+      const updates = updateUserSchema.parse(req.body);
+      const user = await storage.updateUser(req.params.id, updates);
+      res.json(user);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Invalid user data', errors: error.errors });
+      }
+      res.status(500).json({ message: 'Failed to update user' });
+    }
+  });
+
+  app.get('/api/user/:id/stats', async (req, res) => {
+    try {
+      const stats = await storage.getUserStats(req.params.id);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch user stats' });
+    }
+  });
+
+  // Task routes
+  app.get('/api/tasks', async (req, res) => {
+    try {
+      const { userId, status } = req.query;
+      
+      let tasks;
+      if (status === 'available') {
+        tasks = await storage.getAvailableTasks();
+      } else if (userId) {
+        tasks = await storage.getUserTasks(userId as string);
+      } else {
+        tasks = await storage.getTasks();
+      }
+      
+      res.json(tasks);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch tasks' });
+    }
+  });
+
+  app.get('/api/tasks/:id', async (req, res) => {
+    try {
+      const task = await storage.getTaskById(req.params.id);
+      if (!task) {
+        return res.status(404).json({ message: 'Task not found' });
+      }
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch task' });
+    }
+  });
+
+  app.post('/api/tasks', async (req, res) => {
+    try {
+      const taskData = insertTaskSchema.parse(req.body);
+      const task = await storage.createTask(taskData);
+      res.json(task);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Invalid task data', errors: error.errors });
+      }
+      res.status(500).json({ message: 'Failed to create task' });
+    }
+  });
+
+  app.post('/api/tasks/:id/assign', async (req, res) => {
+    try {
+      const { userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ message: 'User ID is required' });
+      }
+      
+      const task = await storage.assignTask(req.params.id, userId);
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to assign task' });
+    }
+  });
+
+  app.post('/api/tasks/:id/submit', async (req, res) => {
+    try {
+      const { submissionText } = req.body;
+      if (!submissionText) {
+        return res.status(400).json({ message: 'Submission text is required' });
+      }
+      
+      const task = await storage.submitTask(req.params.id, submissionText);
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to submit task' });
+    }
+  });
+
+  app.get('/api/admin/tasks/pending', async (req, res) => {
+    try {
+      const tasks = await storage.getPendingReviewTasks();
+      res.json(tasks);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch pending tasks' });
+    }
+  });
+
+  app.post('/api/admin/tasks/:id/review', async (req, res) => {
+    try {
+      const { approved, reviewNotes } = req.body;
+      const task = await storage.reviewTask(req.params.id, approved, reviewNotes);
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to review task' });
+    }
+  });
+
+  // Payment routes
+  app.get('/api/payments', async (req, res) => {
+    try {
+      const { userId } = req.query;
+      
+      let payments;
+      if (userId) {
+        payments = await storage.getUserPayments(userId as string);
+      } else {
+        payments = await storage.getPayments();
+      }
+      
+      res.json(payments);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch payments' });
+    }
+  });
+
+  app.post('/api/payments', async (req, res) => {
+    try {
+      const paymentData = insertPaymentSchema.parse(req.body);
+      const payment = await storage.createPayment(paymentData);
+      res.json(payment);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Invalid payment data', errors: error.errors });
+      }
+      res.status(500).json({ message: 'Failed to create payment request' });
+    }
+  });
+
+  app.get('/api/admin/payments/pending', async (req, res) => {
+    try {
+      const payments = await storage.getPendingPayments();
+      res.json(payments);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch pending payments' });
+    }
+  });
+
+  app.put('/api/admin/payments/:id', async (req, res) => {
+    try {
+      const { status, transactionId } = req.body;
+      const updates: any = { status };
+      
+      if (status === 'processing' || status === 'paid') {
+        updates.processedAt = new Date();
+      }
+      
+      if (transactionId) {
+        updates.transactionId = transactionId;
+      }
+      
+      const payment = await storage.updatePayment(req.params.id, updates);
+      res.json(payment);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to update payment' });
+    }
+  });
+
+  // Chat routes
+  app.get('/api/chat/messages', async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const messages = await storage.getChatMessages(limit);
+      res.json(messages);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch chat messages' });
+    }
+  });
+
+  // Admin stats
+  app.get('/api/admin/stats', async (req, res) => {
+    try {
+      const stats = await storage.getAdminStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch admin stats' });
+    }
+  });
+
+  return httpServer;
+}

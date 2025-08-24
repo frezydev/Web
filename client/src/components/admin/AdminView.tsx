@@ -1,0 +1,531 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { insertTaskSchema } from "@shared/schema";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { 
+  Users, 
+  ListTodo, 
+  Clock, 
+  Wallet,
+  CheckCircle,
+  XCircle,
+  RotateCcw,
+  IndianRupee
+} from "lucide-react";
+import type { TaskWithRelations, PaymentWithUser } from "@shared/schema";
+
+export default function AdminView() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  // Only allow admin users
+  if (!user || user.role !== 'admin') {
+    return (
+      <div className="text-center py-12">
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">
+          Access Denied
+        </h2>
+        <p className="text-slate-600 dark:text-slate-400">
+          You don't have permission to access the admin panel.
+        </p>
+      </div>
+    );
+  }
+
+  const { data: adminStats } = useQuery({
+    queryKey: ['/api/admin/stats'],
+  });
+
+  const { data: pendingTasks = [] } = useQuery({
+    queryKey: ['/api/admin/tasks/pending'],
+  });
+
+  const { data: pendingPayments = [] } = useQuery({
+    queryKey: ['/api/admin/payments/pending'],
+  });
+
+  // Task creation form
+  const taskForm = useForm({
+    resolver: zodResolver(insertTaskSchema.extend({
+      deadline: insertTaskSchema.shape.deadline.transform(val => new Date(val))
+    })),
+    defaultValues: {
+      title: "",
+      description: "",
+      reward: "",
+      deadline: new Date(),
+      category: "",
+      createdBy: user.id,
+      status: 'available' as const,
+    },
+  });
+
+  const createTaskMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/tasks", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stats'] });
+      taskForm.reset();
+      toast({
+        title: "Task Created",
+        description: "New task has been created successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Creation Failed",
+        description: "Failed to create task. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const reviewTaskMutation = useMutation({
+    mutationFn: ({ taskId, approved, reviewNotes }: { taskId: string; approved: boolean; reviewNotes?: string }) =>
+      apiRequest("POST", `/api/admin/tasks/${taskId}/review`, { approved, reviewNotes }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tasks/pending'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stats'] });
+      toast({
+        title: "Task Reviewed",
+        description: "Task has been reviewed successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Review Failed",
+        description: "Failed to review task. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updatePaymentMutation = useMutation({
+    mutationFn: ({ paymentId, status, transactionId }: { paymentId: string; status: string; transactionId?: string }) =>
+      apiRequest("PUT", `/api/admin/payments/${paymentId}`, { status, transactionId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/payments/pending'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stats'] });
+      toast({
+        title: "Payment Updated",
+        description: "Payment status has been updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Failed to update payment. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onCreateTask = (data: any) => {
+    createTaskMutation.mutate(data);
+  };
+
+  const handleReviewTask = (taskId: string, approved: boolean, reviewNotes?: string) => {
+    reviewTaskMutation.mutate({ taskId, approved, reviewNotes });
+  };
+
+  const handleUpdatePayment = (paymentId: string, status: string, transactionId?: string) => {
+    updatePaymentMutation.mutate({ paymentId, status, transactionId });
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'approved':
+      case 'paid':
+        return 'bg-success/10 text-success';
+      case 'processing':
+        return 'bg-primary/10 text-primary';
+      case 'pending':
+      case 'completed':
+        return 'bg-warning/10 text-warning';
+      case 'rejected':
+      case 'failed':
+        return 'bg-danger/10 text-danger';
+      default:
+        return 'bg-slate/10 text-slate-600';
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="mb-6">
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">
+          Admin Panel
+        </h2>
+        <p className="text-slate-600 dark:text-slate-400">
+          Manage tasks, users, and payouts
+        </p>
+      </div>
+
+      {/* Admin Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-slate-600 dark:text-slate-400 text-sm">Total Users</p>
+                <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-admin-total-users">
+                  {adminStats?.totalUsers || 0}
+                </p>
+              </div>
+              <Users className="text-primary text-xl" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-slate-600 dark:text-slate-400 text-sm">Active Tasks</p>
+                <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-admin-active-tasks">
+                  {adminStats?.activeTasks || 0}
+                </p>
+              </div>
+              <ListTodo className="text-success text-xl" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-slate-600 dark:text-slate-400 text-sm">Pending Reviews</p>
+                <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-admin-pending-reviews">
+                  {adminStats?.pendingReviews || 0}
+                </p>
+              </div>
+              <Clock className="text-warning text-xl" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-slate-600 dark:text-slate-400 text-sm">Total Payouts</p>
+                <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-admin-total-payouts">
+                  ₹{adminStats?.totalPayouts || '0.00'}
+                </p>
+              </div>
+              <Wallet className="text-discord text-xl" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Admin Tabs */}
+      <Card>
+        <CardContent className="p-6">
+          <Tabs defaultValue="create-task" className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="create-task" data-testid="tab-create-task">Create Task</TabsTrigger>
+              <TabsTrigger value="review-tasks" data-testid="tab-review-tasks">Review Tasks</TabsTrigger>
+              <TabsTrigger value="manage-payouts" data-testid="tab-manage-payouts">Manage Payouts</TabsTrigger>
+            </TabsList>
+
+            {/* Create Task Tab */}
+            <TabsContent value="create-task" className="space-y-4">
+              <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4">
+                Create New Task
+              </h3>
+              
+              <form onSubmit={taskForm.handleSubmit(onCreateTask)} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="task-title">Task Title</Label>
+                    <Input
+                      id="task-title"
+                      {...taskForm.register("title")}
+                      placeholder="Enter task title"
+                      data-testid="input-task-title"
+                    />
+                    {taskForm.formState.errors.title && (
+                      <p className="text-sm text-danger mt-1">{taskForm.formState.errors.title.message}</p>
+                    )}
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="task-reward">Reward Amount (₹)</Label>
+                    <Input
+                      id="task-reward"
+                      type="number"
+                      step="0.01"
+                      {...taskForm.register("reward")}
+                      placeholder="100"
+                      data-testid="input-task-reward"
+                    />
+                    {taskForm.formState.errors.reward && (
+                      <p className="text-sm text-danger mt-1">{taskForm.formState.errors.reward.message}</p>
+                    )}
+                  </div>
+                </div>
+                
+                <div>
+                  <Label htmlFor="task-description">Description</Label>
+                  <Textarea
+                    id="task-description"
+                    {...taskForm.register("description")}
+                    rows={4}
+                    placeholder="Describe the task requirements..."
+                    data-testid="textarea-task-description"
+                  />
+                  {taskForm.formState.errors.description && (
+                    <p className="text-sm text-danger mt-1">{taskForm.formState.errors.description.message}</p>
+                  )}
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="task-deadline">Deadline</Label>
+                    <Input
+                      id="task-deadline"
+                      type="date"
+                      {...taskForm.register("deadline")}
+                      data-testid="input-task-deadline"
+                    />
+                    {taskForm.formState.errors.deadline && (
+                      <p className="text-sm text-danger mt-1">{taskForm.formState.errors.deadline.message}</p>
+                    )}
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="task-category">Category</Label>
+                    <Select onValueChange={(value) => taskForm.setValue("category", value)}>
+                      <SelectTrigger data-testid="select-task-category">
+                        <SelectValue placeholder="Select category" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Content Creation">Content Creation</SelectItem>
+                        <SelectItem value="Data Entry">Data Entry</SelectItem>
+                        <SelectItem value="Social Media">Social Media</SelectItem>
+                        <SelectItem value="Testing">Testing</SelectItem>
+                        <SelectItem value="Other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {taskForm.formState.errors.category && (
+                      <p className="text-sm text-danger mt-1">{taskForm.formState.errors.category.message}</p>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+                  <Button 
+                    type="submit" 
+                    disabled={createTaskMutation.isPending}
+                    data-testid="button-create-task"
+                  >
+                    {createTaskMutation.isPending ? "Creating..." : "Create Task"}
+                  </Button>
+                </div>
+              </form>
+            </TabsContent>
+
+            {/* Review Tasks Tab */}
+            <TabsContent value="review-tasks" className="space-y-4">
+              <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4">
+                Tasks Pending Review
+              </h3>
+              
+              <div className="space-y-4">
+                {pendingTasks.map((task: TaskWithRelations) => (
+                  <Card key={task.id} className="border border-slate-200 dark:border-slate-700">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-slate-800 dark:text-slate-100" data-testid={`text-review-task-title-${task.id}`}>
+                            {task.title}
+                          </h4>
+                          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                            Submitted by: <span className="font-medium">{task.assignee?.username}</span>
+                          </p>
+                          <p className="text-sm text-slate-600 dark:text-slate-400">
+                            Submitted: {task.submittedAt ? new Date(task.submittedAt).toLocaleDateString() : 'N/A'}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <div className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-100">
+                            <IndianRupee className="w-4 h-4" />
+                            {task.reward}
+                          </div>
+                          <Badge className="bg-warning/10 text-warning">Pending Review</Badge>
+                        </div>
+                      </div>
+                      
+                      {task.submissionText && (
+                        <div className="mb-4">
+                          <p className="text-sm text-slate-700 dark:text-slate-300 mb-2">Submission Details:</p>
+                          <div className="bg-slate-50 dark:bg-slate-800 rounded p-3 text-sm text-slate-600 dark:text-slate-400" data-testid={`text-submission-${task.id}`}>
+                            {task.submissionText}
+                          </div>
+                        </div>
+                      )}
+                      
+                      <div className="flex gap-2">
+                        <Button 
+                          onClick={() => handleReviewTask(task.id, true)}
+                          disabled={reviewTaskMutation.isPending}
+                          className="bg-success hover:bg-success/90 text-white"
+                          data-testid={`button-approve-task-${task.id}`}
+                        >
+                          <CheckCircle className="w-4 h-4 mr-2" />
+                          Approve
+                        </Button>
+                        <Button 
+                          onClick={() => handleReviewTask(task.id, false)}
+                          disabled={reviewTaskMutation.isPending}
+                          variant="destructive"
+                          data-testid={`button-reject-task-${task.id}`}
+                        >
+                          <XCircle className="w-4 h-4 mr-2" />
+                          Reject
+                        </Button>
+                        <Button 
+                          onClick={() => handleReviewTask(task.id, false, "Please revise and resubmit")}
+                          disabled={reviewTaskMutation.isPending}
+                          className="bg-warning hover:bg-warning/90 text-white"
+                          data-testid={`button-revision-task-${task.id}`}
+                        >
+                          <RotateCcw className="w-4 h-4 mr-2" />
+                          Request Revision
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+                
+                {pendingTasks.length === 0 && (
+                  <div className="text-center py-8 text-slate-500 dark:text-slate-400">
+                    <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p className="text-lg font-medium mb-2">No pending reviews</p>
+                    <p className="text-sm">All task submissions have been reviewed</p>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* Manage Payouts Tab */}
+            <TabsContent value="manage-payouts" className="space-y-4">
+              <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4">
+                Manage Payouts
+              </h3>
+              
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-700">
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">User</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">Amount</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">UPI ID</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">Requested</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">Status</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingPayments.map((payment: PaymentWithUser) => (
+                      <tr key={payment.id} className="border-b border-slate-100 dark:border-slate-800">
+                        <td className="py-3">
+                          <div className="flex items-center gap-2">
+                            <Avatar className="w-6 h-6">
+                              <AvatarImage src={payment.user.avatar || undefined} alt={payment.user.username} />
+                              <AvatarFallback className="text-xs">
+                                {payment.user.username[0].toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span data-testid={`text-payout-user-${payment.id}`}>{payment.user.username}</span>
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          <div className="flex items-center gap-1 font-medium">
+                            <IndianRupee className="w-4 h-4" />
+                            {payment.amount}
+                          </div>
+                        </td>
+                        <td className="py-3" data-testid={`text-payout-upi-${payment.id}`}>
+                          {payment.upiId}
+                        </td>
+                        <td className="py-3">
+                          {new Date(payment.requestedAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-3">
+                          <Badge className={getStatusColor(payment.status)} data-testid={`badge-payout-status-${payment.id}`}>
+                            {payment.status}
+                          </Badge>
+                        </td>
+                        <td className="py-3">
+                          <div className="flex gap-1">
+                            {payment.status === 'pending' && (
+                              <>
+                                <Button 
+                                  onClick={() => handleUpdatePayment(payment.id, 'processing')}
+                                  disabled={updatePaymentMutation.isPending}
+                                  size="sm"
+                                  className="bg-primary hover:bg-primary/90 text-white"
+                                  data-testid={`button-process-payout-${payment.id}`}
+                                >
+                                  Process
+                                </Button>
+                                <Button 
+                                  onClick={() => handleUpdatePayment(payment.id, 'paid', `TXN${Date.now()}`)}
+                                  disabled={updatePaymentMutation.isPending}
+                                  size="sm"
+                                  className="bg-success hover:bg-success/90 text-white"
+                                  data-testid={`button-mark-paid-${payment.id}`}
+                                >
+                                  Mark Paid
+                                </Button>
+                              </>
+                            )}
+                            {payment.status === 'processing' && (
+                              <Button 
+                                onClick={() => handleUpdatePayment(payment.id, 'paid', `TXN${Date.now()}`)}
+                                disabled={updatePaymentMutation.isPending}
+                                size="sm"
+                                className="bg-success hover:bg-success/90 text-white"
+                                data-testid={`button-mark-paid-${payment.id}`}
+                              >
+                                Mark Paid
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                
+                {pendingPayments.length === 0 && (
+                  <div className="text-center py-8 text-slate-500 dark:text-slate-400">
+                    <Wallet className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p className="text-lg font-medium mb-2">No pending payouts</p>
+                    <p className="text-sm">All payout requests have been processed</p>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
