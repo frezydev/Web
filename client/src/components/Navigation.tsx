@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +10,9 @@ import {
   Wallet, 
   MessageCircle, 
   Settings,
-  ChevronDown
+  ChevronDown,
+  Moon,
+  Sun
 } from "lucide-react";
 
 interface NavigationProps {
@@ -27,6 +30,7 @@ const navigationItems = [
 
 export default function Navigation({ currentTab, onTabChange, totalEarnings }: NavigationProps) {
   const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
 
   if (!user) return null;
 
@@ -90,6 +94,16 @@ export default function Navigation({ currentTab, onTabChange, totalEarnings }: N
                 ₹{totalEarnings}
               </Badge>
             </div>
+            
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleTheme}
+              className="text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200"
+              data-testid="button-theme-toggle"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </Button>
             
             <div className="flex items-center gap-3">
               <Avatar className="w-8 h-8">

@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { WebSocketProvider } from "@/hooks/useWebSocket";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -86,12 +87,14 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AuthProvider>
-          <WebSocketProvider>
-            <Toaster />
-            <Router />
-          </WebSocketProvider>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <WebSocketProvider>
+              <Toaster />
+              <Router />
+            </WebSocketProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );
