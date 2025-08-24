@@ -165,7 +165,22 @@ export default function TasksView() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredTasks.map((task: Task) => (
-          <Card key={task.id} className="hover:shadow-md transition-shadow">
+          <Card key={task.id} className="hover:shadow-md transition-shadow overflow-hidden">
+            {/* Task Banner */}
+            {task.banner && (
+              <div className="w-full h-40 overflow-hidden">
+                <img 
+                  src={task.banner} 
+                  alt={`${task.title} banner`}
+                  className="w-full h-40 object-cover bg-slate-100 dark:bg-slate-700 hover:scale-105 transition-transform duration-300"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none';
+                  }}
+                  data-testid={`img-task-banner-${task.id}`}
+                />
+              </div>
+            )}
+            
             <CardContent className="p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">

@@ -31,7 +31,9 @@ import {
   UserX,
   TrendingUp,
   Target,
-  DollarSign
+  DollarSign,
+  Image,
+  Upload
 } from "lucide-react";
 import type { TaskWithRelations, PaymentWithUser } from "@shared/schema";
 
@@ -84,6 +86,7 @@ export default function AdminView() {
       reward: "",
       deadline: new Date(),
       category: "",
+      banner: "",
       createdBy: user.id,
       status: 'available' as const,
     },
@@ -396,13 +399,71 @@ export default function AdminView() {
                   </div>
                 </div>
                 
+                {/* Banner Section */}
+                <div className="space-y-4 p-4 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-2">
+                    <Image className="w-5 h-5 text-primary" />
+                    <Label className="text-lg font-medium text-slate-800 dark:text-slate-100">Task Banner</Label>
+                  </div>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">
+                    Add a visual banner to make your task more appealing and informative
+                  </p>
+                  
+                  <div>
+                    <Label htmlFor="task-banner">Banner Image URL</Label>
+                    <Input
+                      id="task-banner"
+                      {...taskForm.register("banner")}
+                      placeholder="https://example.com/banner-image.jpg"
+                      data-testid="input-task-banner"
+                    />
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Enter a URL to an image that will be displayed as the task banner (optional)
+                    </p>
+                    {taskForm.formState.errors.banner && (
+                      <p className="text-sm text-danger mt-1">{taskForm.formState.errors.banner.message}</p>
+                    )}
+                  </div>
+                  
+                  {/* Banner Preview */}
+                  {taskForm.watch("banner") && (
+                    <div className="mt-4">
+                      <Label className="text-sm font-medium text-slate-700 dark:text-slate-300">Banner Preview:</Label>
+                      <div className="mt-2 border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden">
+                        <img 
+                          src={taskForm.watch("banner")} 
+                          alt="Task banner preview"
+                          className="w-full h-32 object-cover bg-slate-100 dark:bg-slate-700"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = 'none';
+                            const container = (e.target as HTMLImageElement).parentElement;
+                            if (container) {
+                              container.innerHTML = `
+                                <div class="flex items-center justify-center h-32 bg-slate-100 dark:bg-slate-700 text-slate-500">
+                                  <div class="text-center">
+                                    <div class="text-lg">⚠️</div>
+                                    <div class="text-sm">Invalid image URL</div>
+                                  </div>
+                                </div>
+                              `;
+                            }
+                          }}
+                          data-testid="img-banner-preview"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+                
                 <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
                   <Button 
                     type="submit" 
                     disabled={createTaskMutation.isPending}
+                    className="flex items-center gap-2"
                     data-testid="button-create-task"
                   >
-                    {createTaskMutation.isPending ? "Creating..." : "Create Task"}
+                    <Upload className="w-4 h-4" />
+                    {createTaskMutation.isPending ? "Creating..." : "Create Task with Banner"}
                   </Button>
                 </div>
               </form>

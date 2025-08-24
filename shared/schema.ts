@@ -27,6 +27,7 @@ export const tasks = pgTable("tasks", {
   reward: decimal("reward", { precision: 10, scale: 2 }).notNull(),
   deadline: timestamp("deadline").notNull(),
   category: text("category").notNull(),
+  banner: text("banner"), // URL or path to banner image
   status: taskStatusEnum("status").default('available').notNull(),
   createdBy: varchar("created_by").references(() => users.id).notNull(),
   assignedTo: varchar("assigned_to").references(() => users.id),
