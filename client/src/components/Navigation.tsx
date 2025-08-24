@@ -14,6 +14,7 @@ import {
   Moon,
   Sun
 } from "lucide-react";
+import logoUrl from "../assets/logo.png";
 
 interface NavigationProps {
   currentTab: string;
@@ -42,9 +43,12 @@ export default function Navigation({ currentTab, onTabChange, totalEarnings }: N
       <nav className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 px-4 py-3">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">
-              TaskFlow
-            </h1>
+            <img 
+              src={logoUrl} 
+              alt="Studio X Logo" 
+              className="h-8 w-auto"
+              data-testid="img-website-logo"
+            />
             <div className="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1">
               {navigationItems.map((item) => {
                 const Icon = item.icon;
