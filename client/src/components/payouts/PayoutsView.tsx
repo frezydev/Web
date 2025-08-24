@@ -25,8 +25,7 @@ export default function PayoutsView() {
   });
 
   const { data: userPayments = [] } = useQuery({
-    queryKey: ['/api/payments'],
-    queryParams: { userId: user?.id },
+    queryKey: user?.id ? ['/api/payments?userId=' + user.id] : ['/api/payments'],
     enabled: !!user,
   });
 
@@ -137,9 +136,9 @@ export default function PayoutsView() {
     }
   };
 
-  const totalEarnings = userStats?.totalEarnings || '0.00';
+  const totalEarnings = (userStats as any)?.totalEarnings || '0.00';
   const availableBalance = user?.availableBalance || '0.00';
-  const processingAmount = userPayments
+  const processingAmount = (userPayments as Payment[])
     .filter((p: Payment) => p.status === 'processing')
     .reduce((sum: number, p: Payment) => sum + parseFloat(p.amount), 0)
     .toFixed(2);
@@ -290,7 +289,7 @@ export default function PayoutsView() {
                 </tr>
               </thead>
               <tbody>
-                {userPayments.map((payment: Payment) => (
+                {(userPayments as Payment[]).map((payment: Payment) => (
                   <tr key={payment.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="py-3" data-testid={`text-payout-date-${payment.id}`}>
                       {new Date(payment.requestedAt).toLocaleDateString()}
@@ -317,7 +316,7 @@ export default function PayoutsView() {
               </tbody>
             </table>
             
-            {userPayments.length === 0 && (
+            {(userPayments as Payment[]).length === 0 && (
               <div className="text-center py-8 text-slate-500 dark:text-slate-400">
                 <Wallet className="w-12 h-12 mx-auto mb-4 opacity-50" />
                 <p className="text-lg font-medium mb-2">No payout history</p>

@@ -103,7 +103,7 @@ export default function ChatView() {
                       {message.content}
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-500">
-                      {formatTime(message.createdAt)}
+                      {formatTime(message.createdAt.toString())}
                     </span>
                   </div>
                 </div>
@@ -137,7 +137,7 @@ export default function ChatView() {
                       {isCurrentUser ? "You" : message.user.username}
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400" data-testid={`text-message-time-${message.id}`}>
-                      {formatTime(message.createdAt)}
+                      {formatTime(message.createdAt.toString())}
                     </span>
                   </div>
                   

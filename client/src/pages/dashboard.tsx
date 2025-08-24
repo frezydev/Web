@@ -30,8 +30,7 @@ export default function DashboardPage() {
   });
 
   const { data: recentTasks } = useQuery({
-    queryKey: ['/api/tasks'],
-    queryParams: { userId: user?.id },
+    queryKey: user?.id ? ['/api/tasks?userId=' + user.id] : ['/api/tasks'],
     enabled: !!user,
   });
 
@@ -100,7 +99,7 @@ export default function DashboardPage() {
               <div>
                 <p className="text-slate-600 dark:text-slate-400 text-sm">Total Earnings</p>
                 <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-total-earnings">
-                  ₹{userStats?.totalEarnings || '0.00'}
+                  ₹{(userStats as any)?.totalEarnings || '0.00'}
                 </p>
               </div>
               <div className="w-12 h-12 bg-success/10 rounded-lg flex items-center justify-center">
@@ -116,7 +115,7 @@ export default function DashboardPage() {
               <div>
                 <p className="text-slate-600 dark:text-slate-400 text-sm">Completed Tasks</p>
                 <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-completed-tasks">
-                  {userStats?.completedTasks || 0}
+                  {(userStats as any)?.completedTasks || 0}
                 </p>
               </div>
               <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -132,7 +131,7 @@ export default function DashboardPage() {
               <div>
                 <p className="text-slate-600 dark:text-slate-400 text-sm">Pending Tasks</p>
                 <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-pending-tasks">
-                  {userStats?.pendingTasks || 0}
+                  {(userStats as any)?.pendingTasks || 0}
                 </p>
               </div>
               <div className="w-12 h-12 bg-warning/10 rounded-lg flex items-center justify-center">
@@ -148,7 +147,7 @@ export default function DashboardPage() {
               <div>
                 <p className="text-slate-600 dark:text-slate-400 text-sm">This Month</p>
                 <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-monthly-earnings">
-                  ₹{userStats?.monthlyEarnings || '0.00'}
+                  ₹{(userStats as any)?.monthlyEarnings || '0.00'}
                 </p>
               </div>
               <div className="w-12 h-12 bg-discord/10 rounded-lg flex items-center justify-center">
@@ -239,7 +238,7 @@ export default function DashboardPage() {
             </div>
             
             <div className="space-y-3">
-              {recentTasks?.slice(0, 3).map((task) => (
+              {(recentTasks as any)?.slice(0, 3).map((task: any) => (
                 <div key={task.id} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
                   <div className="flex-1">
                     <h4 className="font-medium text-slate-800 dark:text-slate-100" data-testid={`text-task-title-${task.id}`}>
@@ -258,7 +257,7 @@ export default function DashboardPage() {
                 </div>
               ))}
               
-              {(!recentTasks || recentTasks.length === 0) && (
+              {(!recentTasks || (recentTasks as any)?.length === 0) && (
                 <div className="text-center py-8 text-slate-500 dark:text-slate-400">
                   <p>No recent tasks found</p>
                   <p className="text-sm">Start working on tasks to see them here</p>

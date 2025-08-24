@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useState } from "react";
-import { Calendar, IndianRupee, Filter, Star } from "lucide-react";
+import { Calendar, IndianRupee, Filter, Star, Clock } from "lucide-react";
 import type { Task } from "@shared/schema";
 
 export default function TasksView() {
@@ -20,8 +20,7 @@ export default function TasksView() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
   const { data: tasks = [], isLoading } = useQuery({
-    queryKey: ['/api/tasks'],
-    queryParams: statusFilter === 'available' ? { status: 'available' } : { userId: user?.id },
+    queryKey: statusFilter === 'available' ? ['/api/tasks?status=available'] : ['/api/tasks?userId=' + (user?.id || '')],
   });
 
   const assignTaskMutation = useMutation({
@@ -115,7 +114,7 @@ export default function TasksView() {
     return 1;
   };
 
-  const filteredTasks = tasks.filter((task: Task) => {
+  const filteredTasks = (tasks as Task[]).filter((task: Task) => {
     if (statusFilter === "all") return true;
     if (statusFilter === "available") return task.status === "available";
     if (statusFilter === "my_tasks") return task.assignedTo === user?.id;

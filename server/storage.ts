@@ -197,7 +197,7 @@ export class DatabaseStorage implements IStorage {
     const [task] = await db
       .update(tasks)
       .set({ 
-        status: status as const,
+        status: status,
         reviewedAt: new Date(), 
         reviewNotes 
       })

@@ -182,7 +182,7 @@ export default function AdminView() {
               <div>
                 <p className="text-slate-600 dark:text-slate-400 text-sm">Total Users</p>
                 <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-admin-total-users">
-                  {adminStats?.totalUsers || 0}
+                  {(adminStats as any)?.totalUsers || 0}
                 </p>
               </div>
               <Users className="text-primary text-xl" />
@@ -196,7 +196,7 @@ export default function AdminView() {
               <div>
                 <p className="text-slate-600 dark:text-slate-400 text-sm">Active Tasks</p>
                 <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-admin-active-tasks">
-                  {adminStats?.activeTasks || 0}
+                  {(adminStats as any)?.activeTasks || 0}
                 </p>
               </div>
               <ListTodo className="text-success text-xl" />
@@ -210,7 +210,7 @@ export default function AdminView() {
               <div>
                 <p className="text-slate-600 dark:text-slate-400 text-sm">Pending Reviews</p>
                 <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-admin-pending-reviews">
-                  {adminStats?.pendingReviews || 0}
+                  {(adminStats as any)?.pendingReviews || 0}
                 </p>
               </div>
               <Clock className="text-warning text-xl" />
@@ -224,7 +224,7 @@ export default function AdminView() {
               <div>
                 <p className="text-slate-600 dark:text-slate-400 text-sm">Total Payouts</p>
                 <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-admin-total-payouts">
-                  ₹{adminStats?.totalPayouts || '0.00'}
+                  ₹{(adminStats as any)?.totalPayouts || '0.00'}
                 </p>
               </div>
               <Wallet className="text-discord text-xl" />
@@ -347,7 +347,7 @@ export default function AdminView() {
               </h3>
               
               <div className="space-y-4">
-                {pendingTasks.map((task: TaskWithRelations) => (
+                {(pendingTasks as TaskWithRelations[]).map((task: TaskWithRelations) => (
                   <Card key={task.id} className="border border-slate-200 dark:border-slate-700">
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between mb-3">
@@ -413,7 +413,7 @@ export default function AdminView() {
                   </Card>
                 ))}
                 
-                {pendingTasks.length === 0 && (
+                {(pendingTasks as TaskWithRelations[]).length === 0 && (
                   <div className="text-center py-8 text-slate-500 dark:text-slate-400">
                     <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
                     <p className="text-lg font-medium mb-2">No pending reviews</p>
@@ -442,7 +442,7 @@ export default function AdminView() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pendingPayments.map((payment: PaymentWithUser) => (
+                    {(pendingPayments as PaymentWithUser[]).map((payment: PaymentWithUser) => (
                       <tr key={payment.id} className="border-b border-slate-100 dark:border-slate-800">
                         <td className="py-3">
                           <div className="flex items-center gap-2">
@@ -514,7 +514,7 @@ export default function AdminView() {
                   </tbody>
                 </table>
                 
-                {pendingPayments.length === 0 && (
+                {(pendingPayments as PaymentWithUser[]).length === 0 && (
                   <div className="text-center py-8 text-slate-500 dark:text-slate-400">
                     <Wallet className="w-12 h-12 mx-auto mb-4 opacity-50" />
                     <p className="text-lg font-medium mb-2">No pending payouts</p>
