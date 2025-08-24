@@ -62,15 +62,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const { username, password } = req.body;
     
     // Check admin credentials
-    if (username === 'sx_frezy' && password === '@sx89273') {
+    const adminUsername = process.env.ADMIN_USERNAME || 'sx_frezy';
+    const adminPassword = process.env.ADMIN_PASSWORD || '@sx89273';
+    
+    if (username === adminUsername && password === adminPassword) {
       // Create admin user if doesn't exist
-      let adminUser = await storage.getUserByUsername('sx_frezy');
+      let adminUser = await storage.getUserByUsername(adminUsername);
       
       if (!adminUser) {
         // Create admin user
         const newAdmin = {
-          username: 'sx_frezy',
-          discordId: 'admin_sx_frezy',
+          username: adminUsername,
+          discordId: `admin_${adminUsername}`,
           discordTag: 'Admin#0001',
           avatar: null,
           role: 'admin' as const,
