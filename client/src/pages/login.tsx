@@ -4,11 +4,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { SiDiscord } from "react-icons/si";
+import AdminLogin from "@/components/auth/AdminLogin";
+import { Shield } from "lucide-react";
+import logoUrl from "../assets/logo.png";
 
 export default function LoginPage() {
   const { login } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
 
   const handleDiscordLogin = async () => {
     setIsLoading(true);
@@ -31,12 +35,24 @@ export default function LoginPage() {
     }
   };
 
+  if (showAdminLogin) {
+    return <AdminLogin />;
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
       <div className="max-w-md w-full mx-4">
         <Card className="shadow-xl">
           <CardContent className="p-8 text-center">
             <div className="mb-8">
+              <div className="flex justify-center mb-4">
+                <img 
+                  src={logoUrl} 
+                  alt="Studio X Logo" 
+                  className="h-12 w-auto"
+                  data-testid="img-login-logo"
+                />
+              </div>
               <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 mb-2">
                 TaskFlow
               </h1>
@@ -67,8 +83,26 @@ export default function LoginPage() {
               {isLoading ? "Connecting..." : "Continue with Discord"}
             </Button>
 
-            <div className="mt-6 text-xs text-slate-500 dark:text-slate-400">
-              By continuing, you agree to our Terms of Service and Privacy Policy
+            <div className="mt-6 space-y-4">
+              <div className="flex items-center">
+                <div className="flex-1 border-t border-slate-200 dark:border-slate-700"></div>
+                <span className="px-3 text-xs text-slate-500 dark:text-slate-400">or</span>
+                <div className="flex-1 border-t border-slate-200 dark:border-slate-700"></div>
+              </div>
+              
+              <Button 
+                variant="outline"
+                onClick={() => setShowAdminLogin(true)}
+                className="w-full flex items-center justify-center gap-2"
+                data-testid="button-admin-access"
+              >
+                <Shield className="w-4 h-4" />
+                Admin Access
+              </Button>
+              
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                By continuing, you agree to our Terms of Service and Privacy Policy
+              </div>
             </div>
           </CardContent>
         </Card>

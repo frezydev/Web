@@ -56,6 +56,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  // Admin login route
+  app.post('/api/auth/admin', async (req, res) => {
+    const { username, password } = req.body;
+    
+    // Check admin credentials
+    if (username === 'sx_frezy' && password === '@sx89273') {
+      // Create admin user if doesn't exist
+      let adminUser = await storage.getUserByUsername('sx_frezy');
+      
+      if (!adminUser) {
+        // Create admin user
+        const newAdmin = {
+          username: 'sx_frezy',
+          discordId: 'admin_sx_frezy',
+          discordTag: 'Admin#0001',
+          avatar: null,
+          role: 'admin' as const,
+          totalEarnings: '0.00'
+        };
+        adminUser = await storage.createUser(newAdmin);
+      }
+      
+      res.json({ 
+        user: adminUser,
+        message: 'Admin login successful' 
+      });
+    } else {
+      res.status(401).json({ message: 'Invalid admin credentials' });
+    }
+  });
+
   // Auth routes (Discord OAuth2 simulation for now)
   app.post('/api/auth/discord', async (req, res) => {
     try {
