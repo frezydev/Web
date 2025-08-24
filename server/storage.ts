@@ -2,7 +2,9 @@ import {
   users, 
   tasks, 
   payments, 
-  chatMessages, 
+  chatMessages,
+  storeItems,
+  purchases,
   type User, 
   type InsertUser, 
   type UpdateUser,
@@ -14,7 +16,12 @@ import {
   type PaymentWithUser,
   type ChatMessage,
   type InsertChatMessage,
-  type ChatMessageWithUser
+  type ChatMessageWithUser,
+  type StoreItem,
+  type InsertStoreItem,
+  type Purchase,
+  type InsertPurchase,
+  type PurchaseWithItem
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, sql } from "drizzle-orm";
@@ -23,6 +30,7 @@ export interface IStorage {
   // User methods
   getUser(id: string): Promise<User | undefined>;
   getUserByDiscordId(discordId: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: UpdateUser): Promise<User>;
   getAllUsers(): Promise<User[]>;
@@ -70,6 +78,18 @@ export interface IStorage {
     topEarners: { username: string; earnings: string }[];
     paymentStats: { pending: number; processing: number; paid: number };
   }>;
+
+  // Store operations
+  createStoreItem(item: InsertStoreItem): Promise<StoreItem>;
+  updateStoreItem(id: string, updates: Partial<StoreItem>): Promise<StoreItem>;
+  deleteStoreItem(id: string): Promise<void>;
+  getStoreItems(): Promise<StoreItem[]>;
+  getStoreItem(id: string): Promise<StoreItem | undefined>;
+  
+  // Purchase operations
+  createPurchase(purchase: InsertPurchase): Promise<Purchase>;
+  getUserPurchases(userId: string): Promise<PurchaseWithItem[]>;
+  getAllPurchases(): Promise<PurchaseWithItem[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -80,6 +100,11 @@ export class DatabaseStorage implements IStorage {
 
   async getUserByDiscordId(discordId: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.discordId, discordId));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
     return user || undefined;
   }
 
@@ -438,6 +463,55 @@ export class DatabaseStorage implements IStorage {
       topEarners,
       paymentStats
     };
+  }
+
+  // Store operations
+  async createStoreItem(item: InsertStoreItem): Promise<StoreItem> {
+    const [newItem] = await db.insert(storeItems).values(item).returning();
+    return newItem;
+  }
+
+  async updateStoreItem(id: string, updates: Partial<StoreItem>): Promise<StoreItem> {
+    const [updatedItem] = await db.update(storeItems).set(updates).where(eq(storeItems.id, id)).returning();
+    return updatedItem;
+  }
+
+  async deleteStoreItem(id: string): Promise<void> {
+    await db.delete(storeItems).where(eq(storeItems.id, id));
+  }
+
+  async getStoreItems(): Promise<StoreItem[]> {
+    return await db.select().from(storeItems).where(eq(storeItems.isActive, true)).orderBy(desc(storeItems.createdAt));
+  }
+
+  async getStoreItem(id: string): Promise<StoreItem | undefined> {
+    const [item] = await db.select().from(storeItems).where(eq(storeItems.id, id));
+    return item || undefined;
+  }
+
+  // Purchase operations
+  async createPurchase(purchase: InsertPurchase): Promise<Purchase> {
+    const [newPurchase] = await db.insert(purchases).values(purchase).returning();
+    return newPurchase;
+  }
+
+  async getUserPurchases(userId: string): Promise<PurchaseWithItem[]> {
+    return await db
+      .select()
+      .from(purchases)
+      .innerJoin(storeItems, eq(purchases.itemId, storeItems.id))
+      .innerJoin(users, eq(purchases.userId, users.id))
+      .where(eq(purchases.userId, userId))
+      .orderBy(desc(purchases.purchasedAt));
+  }
+
+  async getAllPurchases(): Promise<PurchaseWithItem[]> {
+    return await db
+      .select()
+      .from(purchases)
+      .innerJoin(storeItems, eq(purchases.itemId, storeItems.id))
+      .innerJoin(users, eq(purchases.userId, users.id))
+      .orderBy(desc(purchases.purchasedAt));
   }
 }
 

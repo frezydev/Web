@@ -8,6 +8,7 @@ import {
   Home, 
   ListTodo, 
   Wallet, 
+  ShoppingBag,
   MessageCircle, 
   Settings,
   ChevronDown,
@@ -25,6 +26,7 @@ interface NavigationProps {
 const navigationItems = [
   { id: 'dashboard', label: 'Dashboard', icon: Home },
   { id: 'tasks', label: 'Tasks', icon: ListTodo },
+  { id: 'store', label: 'Store', icon: ShoppingBag },
   { id: 'payouts', label: 'Payouts', icon: Wallet },
   { id: 'chat', label: 'Chat', icon: MessageCircle },
 ];

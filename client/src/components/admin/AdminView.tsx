@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { insertTaskSchema } from "@shared/schema";
+import { insertTaskSchema, insertStoreItemSchema, type StoreItem } from "@shared/schema";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -33,7 +33,12 @@ import {
   Target,
   DollarSign,
   Image,
-  Upload
+  Upload,
+  ShoppingBag,
+  Package,
+  Plus,
+  Edit,
+  Trash2
 } from "lucide-react";
 import type { TaskWithRelations, PaymentWithUser } from "@shared/schema";
 
@@ -73,6 +78,10 @@ export default function AdminView() {
 
   const { data: analytics } = useQuery({
     queryKey: ['/api/admin/analytics'],
+  });
+
+  const { data: storeItems = [] } = useQuery({
+    queryKey: ['/api/store/items'],
   });
 
   // Task creation form
@@ -214,6 +223,112 @@ export default function AdminView() {
     }
   };
 
+  // Store item form
+  const storeForm = useForm({
+    resolver: zodResolver(insertStoreItemSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      price: "",
+      category: "",
+      stock: 0,
+      banner: "",
+      isActive: true,
+    },
+  });
+
+  const [selectedStoreItem, setSelectedStoreItem] = useState<StoreItem | null>(null);
+  const [isEditingStoreItem, setIsEditingStoreItem] = useState(false);
+
+  // Store mutations
+  const createStoreItemMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/store/items", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/store/items'] });
+      storeForm.reset();
+      toast({
+        title: "Store Item Created",
+        description: "New store item has been created successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Creation Failed",
+        description: "Failed to create store item. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateStoreItemMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => 
+      apiRequest("PUT", `/api/store/items/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/store/items'] });
+      setSelectedStoreItem(null);
+      setIsEditingStoreItem(false);
+      toast({
+        title: "Store Item Updated",
+        description: "Store item has been updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Failed to update store item. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteStoreItemMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/store/items/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/store/items'] });
+      toast({
+        title: "Store Item Deleted",
+        description: "Store item has been deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Deletion Failed",
+        description: "Failed to delete store item. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onCreateStoreItem = (data: any) => {
+    createStoreItemMutation.mutate(data);
+  };
+
+  const handleEditStoreItem = (item: StoreItem) => {
+    setSelectedStoreItem(item);
+    setIsEditingStoreItem(true);
+    storeForm.reset({
+      name: item.name,
+      description: item.description,
+      price: item.price,
+      category: item.category,
+      stock: item.stock,
+      banner: item.banner || "",
+      isActive: item.isActive,
+    });
+  };
+
+  const onUpdateStoreItem = (data: any) => {
+    if (selectedStoreItem) {
+      updateStoreItemMutation.mutate({ id: selectedStoreItem.id, data });
+    }
+  };
+
+  const handleDeleteStoreItem = (id: string) => {
+    if (window.confirm('Are you sure you want to delete this store item? This action cannot be undone.')) {
+      deleteStoreItemMutation.mutate(id);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'approved':
@@ -306,9 +421,10 @@ export default function AdminView() {
       <Card>
         <CardContent className="p-6">
           <Tabs defaultValue="create-task" className="w-full">
-            <TabsList className="grid w-full grid-cols-5">
+            <TabsList className="grid w-full grid-cols-6">
               <TabsTrigger value="create-task" data-testid="tab-create-task">Create Task</TabsTrigger>
               <TabsTrigger value="review-tasks" data-testid="tab-review-tasks">Review Tasks</TabsTrigger>
+              <TabsTrigger value="store-management" data-testid="tab-store-management">Store</TabsTrigger>
               <TabsTrigger value="manage-payouts" data-testid="tab-manage-payouts">Manage Payouts</TabsTrigger>
               <TabsTrigger value="user-management" data-testid="tab-user-management">User Management</TabsTrigger>
               <TabsTrigger value="analytics" data-testid="tab-analytics">Analytics</TabsTrigger>
@@ -756,6 +872,245 @@ export default function AdminView() {
                     <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
                     <p className="text-lg font-medium mb-2">No users found</p>
                     <p className="text-sm">Users will appear here once they sign up</p>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* Store Management Tab */}
+            <TabsContent value="store-management" className="space-y-4">
+              <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4">
+                Store Management
+              </h3>
+
+              {/* Store Item Creation Form */}
+              <Card className="mb-6">
+                <CardContent className="p-6">
+                  <h4 className="text-md font-semibold text-slate-800 dark:text-slate-100 mb-4">
+                    {isEditingStoreItem ? 'Edit Store Item' : 'Create New Store Item'}
+                  </h4>
+                  
+                  <form onSubmit={storeForm.handleSubmit(isEditingStoreItem ? onUpdateStoreItem : onCreateStoreItem)} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="item-name">Item Name</Label>
+                        <Input
+                          id="item-name"
+                          {...storeForm.register("name")}
+                          placeholder="Enter item name"
+                          data-testid="input-item-name"
+                        />
+                        {storeForm.formState.errors.name && (
+                          <p className="text-sm text-danger mt-1">{storeForm.formState.errors.name.message}</p>
+                        )}
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="item-price">Price (₹)</Label>
+                        <Input
+                          id="item-price"
+                          type="number"
+                          step="0.01"
+                          {...storeForm.register("price")}
+                          placeholder="99.99"
+                          data-testid="input-item-price"
+                        />
+                        {storeForm.formState.errors.price && (
+                          <p className="text-sm text-danger mt-1">{storeForm.formState.errors.price.message}</p>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <Label htmlFor="item-description">Description</Label>
+                      <Textarea
+                        id="item-description"
+                        {...storeForm.register("description")}
+                        rows={4}
+                        placeholder="Describe the item..."
+                        data-testid="textarea-item-description"
+                      />
+                      {storeForm.formState.errors.description && (
+                        <p className="text-sm text-danger mt-1">{storeForm.formState.errors.description.message}</p>
+                      )}
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="item-category">Category</Label>
+                        <Input
+                          id="item-category"
+                          {...storeForm.register("category")}
+                          placeholder="Electronics, Clothing, etc."
+                          data-testid="input-item-category"
+                        />
+                        {storeForm.formState.errors.category && (
+                          <p className="text-sm text-danger mt-1">{storeForm.formState.errors.category.message}</p>
+                        )}
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="item-stock">Stock Quantity</Label>
+                        <Input
+                          id="item-stock"
+                          type="number"
+                          {...storeForm.register("stock")}
+                          placeholder="10"
+                          data-testid="input-item-stock"
+                        />
+                        {storeForm.formState.errors.stock && (
+                          <p className="text-sm text-danger mt-1">{storeForm.formState.errors.stock.message}</p>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <Label htmlFor="item-banner">Banner Image URL (Optional)</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="item-banner"
+                          {...storeForm.register("banner")}
+                          placeholder="https://example.com/banner.jpg"
+                          data-testid="input-item-banner"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="px-3"
+                          data-testid="button-item-banner-upload"
+                        >
+                          <Upload className="w-4 h-4" />
+                        </Button>
+                      </div>
+                      
+                      {/* Banner Preview */}
+                      {storeForm.watch("banner") && (
+                        <div className="mt-2">
+                          <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">Preview:</p>
+                          <img 
+                            src={storeForm.watch("banner")} 
+                            alt="Banner preview"
+                            className="w-full max-w-md h-32 object-cover rounded-md border bg-slate-100 dark:bg-slate-700"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                            }}
+                            data-testid="img-item-banner-preview"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="flex gap-2 pt-4">
+                      <Button 
+                        type="submit" 
+                        disabled={createStoreItemMutation.isPending || updateStoreItemMutation.isPending}
+                        data-testid="button-submit-store-item"
+                      >
+                        <ShoppingBag className="w-4 h-4 mr-2" />
+                        {isEditingStoreItem ? 'Update Item' : 'Create Item'}
+                      </Button>
+                      
+                      {isEditingStoreItem && (
+                        <Button 
+                          type="button" 
+                          variant="outline"
+                          onClick={() => {
+                            setIsEditingStoreItem(false);
+                            setSelectedStoreItem(null);
+                            storeForm.reset();
+                          }}
+                          data-testid="button-cancel-edit"
+                        >
+                          Cancel Edit
+                        </Button>
+                      )}
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+
+              {/* Store Items List */}
+              <div className="overflow-x-auto">
+                <h4 className="text-md font-semibold text-slate-800 dark:text-slate-100 mb-4">
+                  Store Items ({(storeItems as StoreItem[]).length})
+                </h4>
+                
+                {(storeItems as StoreItem[]).length === 0 ? (
+                  <div className="text-center py-8 text-slate-500 dark:text-slate-400">
+                    <ShoppingBag className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p className="text-lg font-medium mb-2">No store items yet</p>
+                    <p className="text-sm">Create your first store item above</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {(storeItems as StoreItem[]).map((item: StoreItem) => (
+                      <Card key={item.id} className="overflow-hidden">
+                        {item.banner && (
+                          <div className="w-full h-32 overflow-hidden">
+                            <img 
+                              src={item.banner} 
+                              alt={`${item.name} banner`}
+                              className="w-full h-32 object-cover bg-slate-100 dark:bg-slate-700"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                        
+                        <CardContent className="p-4">
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between">
+                              <h5 className="font-semibold text-slate-800 dark:text-slate-100" data-testid={`text-store-item-name-${item.id}`}>
+                                {item.name}
+                              </h5>
+                              <Badge variant="outline">
+                                {item.category}
+                              </Badge>
+                            </div>
+                            
+                            <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
+                              {item.description}
+                            </p>
+                            
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1 font-bold text-slate-800 dark:text-slate-100">
+                                <IndianRupee className="w-4 h-4" />
+                                {parseFloat(item.price).toFixed(2)}
+                              </div>
+                              <div className="flex items-center gap-1 text-sm">
+                                <Package className="w-4 h-4" />
+                                <span className={item.stock > 0 ? 'text-green-600' : 'text-red-500'}>
+                                  {item.stock}
+                                </span>
+                              </div>
+                            </div>
+                            
+                            <div className="flex gap-1 pt-2">
+                              <Button 
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleEditStoreItem(item)}
+                                data-testid={`button-edit-item-${item.id}`}
+                              >
+                                <Edit className="w-4 h-4 mr-1" />
+                                Edit
+                              </Button>
+                              <Button 
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => handleDeleteStoreItem(item.id)}
+                                data-testid={`button-delete-item-${item.id}`}
+                              >
+                                <Trash2 className="w-4 h-4 mr-1" />
+                                Delete
+                              </Button>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
                   </div>
                 )}
               </div>

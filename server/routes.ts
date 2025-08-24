@@ -6,6 +6,7 @@ import {
   insertTaskSchema, 
   insertPaymentSchema, 
   insertChatMessageSchema,
+  insertStoreItemSchema,
   updateUserSchema 
 } from "@shared/schema";
 import { z } from "zod";
@@ -364,6 +365,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(analytics);
     } catch (error) {
       res.status(500).json({ message: 'Failed to fetch analytics' });
+    }
+  });
+
+  // Store routes
+  app.get("/api/store/items", async (req, res) => {
+    try {
+      const items = await storage.getStoreItems();
+      res.json(items);
+    } catch (error: any) {
+      res.status(500).json({ message: "Error fetching store items: " + error.message });
+    }
+  });
+
+  app.post("/api/store/items", async (req, res) => {
+    try {
+      const itemData = insertStoreItemSchema.parse(req.body);
+      const item = await storage.createStoreItem(itemData);
+      res.json(item);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Invalid store item data', errors: error.errors });
+      }
+      res.status(500).json({ message: 'Failed to create store item' });
+    }
+  });
+
+  app.put("/api/store/items/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      if (updates.price) {
+        updates.price = updates.price.toString();
+      }
+      const item = await storage.updateStoreItem(id, updates);
+      res.json(item);
+    } catch (error: any) {
+      res.status(500).json({ message: "Error updating store item: " + error.message });
+    }
+  });
+
+  app.delete("/api/store/items/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteStoreItem(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: "Error deleting store item: " + error.message });
+    }
+  });
+
+  app.post("/api/store/purchase", async (req, res) => {
+    try {
+      const { itemId, quantity = 1 } = req.body;
+      const item = await storage.getStoreItem(itemId);
+
+      if (!item) {
+        return res.status(404).json({ message: "Item not found" });
+      }
+
+      if (item.stock < quantity) {
+        return res.status(400).json({ message: "Insufficient stock" });
+      }
+
+      const totalAmount = parseFloat(item.price) * quantity;
+
+      // Create purchase
+      const purchase = await storage.createPurchase({
+        userId: req.body.userId,
+        itemId,
+        quantity,
+        totalAmount: totalAmount.toString(),
+      });
+
+      // Update item stock
+      await storage.updateStoreItem(itemId, {
+        stock: item.stock - quantity,
+      });
+
+      res.json(purchase);
+    } catch (error: any) {
+      res.status(500).json({ message: "Error processing purchase: " + error.message });
+    }
+  });
+
+  app.get("/api/store/purchases", async (req, res) => {
+    try {
+      const { userId } = req.query;
+      if (userId) {
+        const purchases = await storage.getUserPurchases(userId as string);
+        res.json(purchases);
+      } else {
+        const purchases = await storage.getAllPurchases();
+        res.json(purchases);
+      }
+    } catch (error: any) {
+      res.status(500).json({ message: "Error fetching purchases: " + error.message });
     }
   });
 

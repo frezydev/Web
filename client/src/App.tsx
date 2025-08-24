@@ -15,6 +15,7 @@ import DashboardPage from "@/pages/dashboard";
 import TasksView from "@/components/tasks/TasksView";
 import PayoutsView from "@/components/payouts/PayoutsView";
 import ChatView from "@/components/chat/ChatView";
+import StoreView from "@/components/store/StoreView";
 import AdminView from "@/components/admin/AdminView";
 import Navigation from "@/components/Navigation";
 import NotFound from "@/pages/not-found";
@@ -50,6 +51,8 @@ function MainApp() {
         return <TasksView />;
       case 'payouts':
         return <PayoutsView />;
+      case 'store':
+        return <StoreView />;
       case 'chat':
         return <ChatView />;
       case 'admin':
