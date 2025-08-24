@@ -279,6 +279,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin user management
+  app.get('/api/admin/users', async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch users' });
+    }
+  });
+
+  app.put('/api/admin/users/:id/role', async (req, res) => {
+    try {
+      const { role } = req.body;
+      if (!['user', 'admin'].includes(role)) {
+        return res.status(400).json({ message: 'Invalid role' });
+      }
+      
+      const user = await storage.updateUser(req.params.id, { role });
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to update user role' });
+    }
+  });
+
+  app.delete('/api/admin/users/:id', async (req, res) => {
+    try {
+      // In a real app, you'd want to handle this more carefully
+      // For now, we'll just update to mark as inactive
+      const user = await storage.updateUser(req.params.id, { 
+        username: `[DELETED]${req.params.id.slice(0, 8)}` 
+      });
+      res.json({ message: 'User deactivated', user });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to deactivate user' });
+    }
+  });
+
   // Admin stats
   app.get('/api/admin/stats', async (req, res) => {
     try {
@@ -286,6 +323,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(stats);
     } catch (error) {
       res.status(500).json({ message: 'Failed to fetch admin stats' });
+    }
+  });
+
+  // Admin analytics
+  app.get('/api/admin/analytics', async (req, res) => {
+    try {
+      const analytics = await storage.getAdminAnalytics();
+      res.json(analytics);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch analytics' });
     }
   });
 

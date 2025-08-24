@@ -23,7 +23,15 @@ import {
   CheckCircle,
   XCircle,
   RotateCcw,
-  IndianRupee
+  IndianRupee,
+  Shield,
+  BarChart3,
+  Settings,
+  UserCheck,
+  UserX,
+  TrendingUp,
+  Target,
+  DollarSign
 } from "lucide-react";
 import type { TaskWithRelations, PaymentWithUser } from "@shared/schema";
 
@@ -55,6 +63,14 @@ export default function AdminView() {
 
   const { data: pendingPayments = [] } = useQuery({
     queryKey: ['/api/admin/payments/pending'],
+  });
+
+  const { data: allUsers = [] } = useQuery({
+    queryKey: ['/api/admin/users'],
+  });
+
+  const { data: analytics } = useQuery({
+    queryKey: ['/api/admin/analytics'],
   });
 
   // Task creation form
@@ -133,6 +149,46 @@ export default function AdminView() {
     },
   });
 
+  const updateUserRoleMutation = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: string }) =>
+      apiRequest("PUT", `/api/admin/users/${userId}/role`, { role }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stats'] });
+      toast({
+        title: "User Role Updated",
+        description: "User role has been updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Failed to update user role. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deactivateUserMutation = useMutation({
+    mutationFn: (userId: string) =>
+      apiRequest("DELETE", `/api/admin/users/${userId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stats'] });
+      toast({
+        title: "User Deactivated",
+        description: "User has been deactivated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Deactivation Failed",
+        description: "Failed to deactivate user. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const onCreateTask = (data: any) => {
     createTaskMutation.mutate(data);
   };
@@ -143,6 +199,16 @@ export default function AdminView() {
 
   const handleUpdatePayment = (paymentId: string, status: string, transactionId?: string) => {
     updatePaymentMutation.mutate({ paymentId, status, transactionId });
+  };
+
+  const handleUpdateUserRole = (userId: string, role: string) => {
+    updateUserRoleMutation.mutate({ userId, role });
+  };
+
+  const handleDeactivateUser = (userId: string) => {
+    if (window.confirm('Are you sure you want to deactivate this user? This action cannot be undone.')) {
+      deactivateUserMutation.mutate(userId);
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -237,10 +303,12 @@ export default function AdminView() {
       <Card>
         <CardContent className="p-6">
           <Tabs defaultValue="create-task" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="create-task" data-testid="tab-create-task">Create Task</TabsTrigger>
               <TabsTrigger value="review-tasks" data-testid="tab-review-tasks">Review Tasks</TabsTrigger>
               <TabsTrigger value="manage-payouts" data-testid="tab-manage-payouts">Manage Payouts</TabsTrigger>
+              <TabsTrigger value="user-management" data-testid="tab-user-management">User Management</TabsTrigger>
+              <TabsTrigger value="analytics" data-testid="tab-analytics">Analytics</TabsTrigger>
             </TabsList>
 
             {/* Create Task Tab */}
@@ -522,6 +590,207 @@ export default function AdminView() {
                   </div>
                 )}
               </div>
+            </TabsContent>
+
+            {/* User Management Tab */}
+            <TabsContent value="user-management" className="space-y-4">
+              <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4">
+                User Management
+              </h3>
+              
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-700">
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">User</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">Role</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">Total Earnings</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">Joined</th>
+                      <th className="text-left py-3 font-medium text-slate-700 dark:text-slate-300">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(allUsers as any[]).map((userItem: any) => (
+                      <tr key={userItem.id} className="border-b border-slate-100 dark:border-slate-800">
+                        <td className="py-3">
+                          <div className="flex items-center gap-2">
+                            <Avatar className="w-6 h-6">
+                              <AvatarImage src={userItem.avatar || undefined} alt={userItem.username} />
+                              <AvatarFallback className="text-xs">
+                                {userItem.username[0].toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <span className="font-medium" data-testid={`text-user-name-${userItem.id}`}>
+                                {userItem.username}
+                              </span>
+                              <p className="text-xs text-slate-500">{userItem.discordTag}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          <Badge 
+                            className={userItem.role === 'admin' ? 'bg-primary/10 text-primary' : 'bg-slate/10 text-slate-600'}
+                            data-testid={`badge-user-role-${userItem.id}`}
+                          >
+                            {userItem.role}
+                          </Badge>
+                        </td>
+                        <td className="py-3">
+                          <div className="flex items-center gap-1">
+                            <IndianRupee className="w-4 h-4" />
+                            {userItem.totalEarnings || '0.00'}
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          {new Date(userItem.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-3">
+                          <div className="flex gap-1">
+                            {userItem.role !== 'admin' && (
+                              <Button 
+                                onClick={() => handleUpdateUserRole(userItem.id, 'admin')}
+                                disabled={updateUserRoleMutation.isPending}
+                                size="sm"
+                                className="bg-primary hover:bg-primary/90 text-white"
+                                data-testid={`button-promote-user-${userItem.id}`}
+                              >
+                                <UserCheck className="w-4 h-4 mr-1" />
+                                Make Admin
+                              </Button>
+                            )}
+                            {userItem.role === 'admin' && userItem.id !== user.id && (
+                              <Button 
+                                onClick={() => handleUpdateUserRole(userItem.id, 'user')}
+                                disabled={updateUserRoleMutation.isPending}
+                                size="sm"
+                                variant="outline"
+                                data-testid={`button-demote-user-${userItem.id}`}
+                              >
+                                <UserX className="w-4 h-4 mr-1" />
+                                Remove Admin
+                              </Button>
+                            )}
+                            {userItem.id !== user.id && (
+                              <Button 
+                                onClick={() => handleDeactivateUser(userItem.id)}
+                                disabled={deactivateUserMutation.isPending}
+                                size="sm"
+                                variant="destructive"
+                                data-testid={`button-deactivate-user-${userItem.id}`}
+                              >
+                                <UserX className="w-4 h-4 mr-1" />
+                                Deactivate
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                
+                {(allUsers as any[]).length === 0 && (
+                  <div className="text-center py-8 text-slate-500 dark:text-slate-400">
+                    <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p className="text-lg font-medium mb-2">No users found</p>
+                    <p className="text-sm">Users will appear here once they sign up</p>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* Analytics Tab */}
+            <TabsContent value="analytics" className="space-y-4">
+              <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4">
+                Analytics & Insights
+              </h3>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-slate-600 dark:text-slate-400 text-sm">Task Completion Rate</p>
+                        <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-completion-rate">
+                          {(analytics as any)?.taskCompletionRate || 0}%
+                        </p>
+                      </div>
+                      <Target className="text-success text-xl" />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-slate-600 dark:text-slate-400 text-sm">Avg Task Reward</p>
+                        <p className="text-2xl font-bold text-slate-800 dark:text-slate-100" data-testid="text-avg-reward">
+                          ₹{(analytics as any)?.averageTaskReward || '0.00'}
+                        </p>
+                      </div>
+                      <DollarSign className="text-primary text-xl" />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-slate-600 dark:text-slate-400 text-sm">Payment Status</p>
+                        <div className="flex gap-2 mt-2">
+                          <Badge className="bg-warning/10 text-warning text-xs">
+                            {(analytics as any)?.paymentStats?.pending || 0} Pending
+                          </Badge>
+                          <Badge className="bg-success/10 text-success text-xs">
+                            {(analytics as any)?.paymentStats?.paid || 0} Paid
+                          </Badge>
+                        </div>
+                      </div>
+                      <Wallet className="text-warning text-xl" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Top Earners */}
+              <Card>
+                <CardContent className="p-6">
+                  <h4 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5" />
+                    Top Earners
+                  </h4>
+                  
+                  <div className="space-y-3">
+                    {((analytics as any)?.topEarners || []).map((earner: any, index: number) => (
+                      <div key={earner.username} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                            <span className="text-primary font-bold">#{index + 1}</span>
+                          </div>
+                          <span className="font-medium text-slate-800 dark:text-slate-100" data-testid={`text-top-earner-${index}`}>
+                            {earner.username}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-100">
+                          <IndianRupee className="w-4 h-4" />
+                          {earner.earnings}
+                        </div>
+                      </div>
+                    ))}
+                    
+                    {((analytics as any)?.topEarners || []).length === 0 && (
+                      <div className="text-center py-8 text-slate-500 dark:text-slate-400">
+                        <BarChart3 className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                        <p className="text-lg font-medium mb-2">No earnings data yet</p>
+                        <p className="text-sm">Top earners will appear here once tasks are completed</p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             </TabsContent>
           </Tabs>
         </CardContent>

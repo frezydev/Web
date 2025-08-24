@@ -63,6 +63,13 @@ export interface IStorage {
     pendingReviews: number;
     totalPayouts: string;
   }>;
+  getAdminAnalytics(): Promise<{
+    dailySignups: { date: string; count: number }[];
+    taskCompletionRate: number;
+    averageTaskReward: string;
+    topEarners: { username: string; earnings: string }[];
+    paymentStats: { pending: number; processing: number; paid: number };
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -361,6 +368,75 @@ export class DatabaseStorage implements IStorage {
       activeTasks: activeTasks[0]?.count || 0,
       pendingReviews: pendingReviews[0]?.count || 0,
       totalPayouts: totalPayouts[0]?.sum || '0.00',
+    };
+  }
+
+  async getAdminAnalytics(): Promise<{
+    dailySignups: { date: string; count: number }[];
+    taskCompletionRate: number;
+    averageTaskReward: string;
+    topEarners: { username: string; earnings: string }[];
+    paymentStats: { pending: number; processing: number; paid: number };
+  }> {
+    // Daily signups for last 7 days
+    const dailySignups = await db
+      .select({
+        date: sql<string>`DATE(${users.createdAt})`,
+        count: sql<number>`count(*)`
+      })
+      .from(users)
+      .where(sql`${users.createdAt} >= NOW() - INTERVAL '7 days'`)
+      .groupBy(sql`DATE(${users.createdAt})`)
+      .orderBy(sql`DATE(${users.createdAt})`);
+
+    // Task completion rate
+    const totalTasks = await db.select({ count: sql<number>`count(*)` }).from(tasks);
+    const completedTasks = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(tasks)
+      .where(eq(tasks.status, 'approved'));
+    
+    const completionRate = totalTasks[0]?.count 
+      ? Math.round((completedTasks[0]?.count / totalTasks[0]?.count) * 100)
+      : 0;
+
+    // Average task reward
+    const avgReward = await db
+      .select({ avg: sql<string>`COALESCE(AVG(CAST(reward AS DECIMAL)), 0)` })
+      .from(tasks);
+
+    // Top earners
+    const topEarners = await db
+      .select({
+        username: users.username,
+        earnings: users.totalEarnings
+      })
+      .from(users)
+      .where(sql`CAST(${users.totalEarnings} AS DECIMAL) > 0`)
+      .orderBy(sql`CAST(${users.totalEarnings} AS DECIMAL) DESC`)
+      .limit(5);
+
+    // Payment stats
+    const paymentStatsQuery = await db
+      .select({
+        status: payments.status,
+        count: sql<number>`count(*)`
+      })
+      .from(payments)
+      .groupBy(payments.status);
+
+    const paymentStats = {
+      pending: paymentStatsQuery.find(p => p.status === 'pending')?.count || 0,
+      processing: paymentStatsQuery.find(p => p.status === 'processing')?.count || 0,
+      paid: paymentStatsQuery.find(p => p.status === 'paid')?.count || 0
+    };
+
+    return {
+      dailySignups,
+      taskCompletionRate: completionRate,
+      averageTaskReward: Number(avgReward[0]?.avg || 0).toFixed(2),
+      topEarners,
+      paymentStats
     };
   }
 }
