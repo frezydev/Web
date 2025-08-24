@@ -91,27 +91,139 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Auth routes (Discord OAuth2 simulation for now)
+  // Discord OAuth routes
+  app.get('/api/auth/discord', (req, res) => {
+    const clientId = process.env.DISCORD_CLIENT_ID;
+    const redirectUri = process.env.DISCORD_REDIRECT_URI;
+    const scope = 'identify email';
+    
+    const discordAuthUrl = `https://discord.com/api/oauth2/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}`;
+    
+    res.json({ authUrl: discordAuthUrl });
+  });
+
+  app.get('/api/auth/discord/callback', async (req, res) => {
+    try {
+      const { code } = req.query;
+      
+      if (!code) {
+        return res.status(400).json({ message: 'Authorization code not provided' });
+      }
+
+      // Exchange code for access token
+      const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: process.env.DISCORD_CLIENT_ID!,
+          client_secret: process.env.DISCORD_CLIENT_SECRET!,
+          grant_type: 'authorization_code',
+          code: code as string,
+          redirect_uri: process.env.DISCORD_REDIRECT_URI!,
+        }),
+      });
+
+      const tokenData = await tokenResponse.json();
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange code for token');
+      }
+
+      // Get user info from Discord
+      const userResponse = await fetch('https://discord.com/api/users/@me', {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+        },
+      });
+
+      const discordUser = await userResponse.json();
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to fetch user data');
+      }
+
+      // Create or get user from database
+      const userData = {
+        discordId: discordUser.id,
+        username: discordUser.username,
+        discordTag: `${discordUser.username}#${discordUser.discriminator}`,
+        avatar: discordUser.avatar 
+          ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
+          : `https://cdn.discordapp.com/embed/avatars/${parseInt(discordUser.discriminator) % 5}.png`
+      };
+
+      let user = await storage.getUserByDiscordId(userData.discordId);
+      if (!user) {
+        user = await storage.createUser(userData);
+      }
+
+      // Redirect to frontend with user data
+      const userDataEncoded = encodeURIComponent(JSON.stringify(user));
+      res.redirect(`/?auth=success&user=${userDataEncoded}`);
+    } catch (error) {
+      console.error('Discord OAuth error:', error);
+      res.redirect('/?auth=error');
+    }
+  });
+
   app.post('/api/auth/discord', async (req, res) => {
     try {
       const { code } = req.body;
       
-      // TODO: Implement real Discord OAuth2
-      // For now, create a mock user
-      const mockDiscordUser = {
-        discordId: 'mock_discord_id',
-        username: 'demo_user',
-        discordTag: 'demo_user#1234',
-        avatar: 'https://cdn.discordapp.com/embed/avatars/0.png'
+      // Exchange code for access token
+      const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: process.env.DISCORD_CLIENT_ID!,
+          client_secret: process.env.DISCORD_CLIENT_SECRET!,
+          grant_type: 'authorization_code',
+          code: code,
+          redirect_uri: process.env.DISCORD_REDIRECT_URI!,
+        }),
+      });
+
+      const tokenData = await tokenResponse.json();
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange code for token');
+      }
+
+      // Get user info from Discord
+      const userResponse = await fetch('https://discord.com/api/users/@me', {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+        },
+      });
+
+      const discordUser = await userResponse.json();
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to fetch user data');
+      }
+
+      // Create or get user from database
+      const userData = {
+        discordId: discordUser.id,
+        username: discordUser.username,
+        discordTag: `${discordUser.username}#${discordUser.discriminator}`,
+        avatar: discordUser.avatar 
+          ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
+          : `https://cdn.discordapp.com/embed/avatars/${parseInt(discordUser.discriminator) % 5}.png`
       };
 
-      let user = await storage.getUserByDiscordId(mockDiscordUser.discordId);
+      let user = await storage.getUserByDiscordId(userData.discordId);
       if (!user) {
-        user = await storage.createUser(mockDiscordUser);
+        user = await storage.createUser(userData);
       }
 
       res.json({ user });
     } catch (error) {
+      console.error('Discord OAuth error:', error);
       res.status(500).json({ message: 'Authentication failed' });
     }
   });

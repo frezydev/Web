@@ -17,20 +17,22 @@ export default function LoginPage() {
   const handleDiscordLogin = async () => {
     setIsLoading(true);
     try {
-      // In a real implementation, this would redirect to Discord OAuth
-      // For demo purposes, we'll use a mock code
-      await login("mock_discord_code");
-      toast({
-        title: "Welcome to TaskFlow!",
-        description: "Successfully logged in with Discord",
-      });
+      // Get Discord OAuth URL from backend
+      const response = await fetch('/api/auth/discord');
+      const data = await response.json();
+      
+      if (data.authUrl) {
+        // Redirect to Discord OAuth
+        window.location.href = data.authUrl;
+      } else {
+        throw new Error('Failed to get Discord auth URL');
+      }
     } catch (error) {
       toast({
         title: "Login Failed",
-        description: "Unable to authenticate with Discord. Please try again.",
+        description: "Unable to start Discord authentication. Please try again.",
         variant: "destructive",
       });
-    } finally {
       setIsLoading(false);
     }
   };

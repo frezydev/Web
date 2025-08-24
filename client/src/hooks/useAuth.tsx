@@ -16,13 +16,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check if user is stored in localStorage
-    const storedUser = localStorage.getItem("taskflow_user");
-    if (storedUser) {
+    // Check for OAuth callback in URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const authStatus = urlParams.get('auth');
+    const userData = urlParams.get('user');
+    
+    if (authStatus === 'success' && userData) {
       try {
-        setUser(JSON.parse(storedUser));
+        const user = JSON.parse(decodeURIComponent(userData));
+        setUser(user);
+        localStorage.setItem("taskflow_user", JSON.stringify(user));
+        // Clean up URL
+        window.history.replaceState({}, document.title, window.location.pathname);
       } catch (error) {
-        localStorage.removeItem("taskflow_user");
+        console.error('Failed to parse user data from URL:', error);
+      }
+    } else if (authStatus === 'error') {
+      console.error('Discord authentication failed');
+      // Clean up URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else {
+      // Check if user is stored in localStorage
+      const storedUser = localStorage.getItem("taskflow_user");
+      if (storedUser) {
+        try {
+          setUser(JSON.parse(storedUser));
+        } catch (error) {
+          localStorage.removeItem("taskflow_user");
+        }
       }
     }
     setIsLoading(false);
